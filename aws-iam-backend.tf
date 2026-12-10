@@ -65,6 +65,13 @@ resource "aws_iam_policy" "backend_dynamodb_rw" {
   name   = module.label_backend_dynamodb_rw[0].id
   tags   = module.label_backend_dynamodb_rw[0].tags
   policy = data.aws_iam_policy_document.backend_dynamodb_rw[0].json
+
+  lifecycle {
+    precondition {
+      condition     = local.policy_chars["backend_dynamodb_rw"] <= local.managed_policy_max_chars
+      error_message = "backend_dynamodb_rw is ${local.policy_chars["backend_dynamodb_rw"]} characters; the AWS limit is ${local.managed_policy_max_chars}."
+    }
+  }
 }
 
 module "label_backend_s3_rw" {
@@ -130,6 +137,13 @@ resource "aws_iam_policy" "backend_s3_rw" {
   name   = module.label_backend_s3_rw[0].id
   tags   = module.label_backend_s3_rw[0].tags
   policy = data.aws_iam_policy_document.backend_s3_rw[0].json
+
+  lifecycle {
+    precondition {
+      condition     = local.policy_chars["backend_s3_rw"] <= local.managed_policy_max_chars
+      error_message = "backend_s3_rw is ${local.policy_chars["backend_s3_rw"]} characters; the AWS limit is ${local.managed_policy_max_chars}."
+    }
+  }
 }
 
 data "aws_iam_policy_document" "backend_assume_role" {
@@ -172,6 +186,13 @@ resource "aws_iam_role" "backend" {
   name               = module.label_backend[0].id
   tags               = module.label_backend[0].tags
   assume_role_policy = data.aws_iam_policy_document.backend_assume_role[0].json
+
+  lifecycle {
+    precondition {
+      condition     = local.policy_chars["backend_trust"] <= var.trust_policy_max_chars
+      error_message = "backend_trust is ${local.policy_chars["backend_trust"]} characters; the AWS limit is ${var.trust_policy_max_chars}."
+    }
+  }
 }
 
 locals {

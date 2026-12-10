@@ -52,3 +52,36 @@ func TestApply3GateFollowsItsFlags(t *testing.T) {
 		})
 	}
 }
+
+// policy_chars must be known at plan for the managed policies even when the apply user is new,
+// which leaves the trust policy (it names the user's ARN) unknown. If one unknown entry made the
+// whole map unknown, every managed-policy guard would be deferred to apply (plan review, B1).
+func TestPolicyCharsKnownAtPlan(t *testing.T) {
+	t.Parallel()
+	opts := planOnly(t, map[string]interface{}{"all_flags": true})
+	plan := terraform.InitAndPlanAndShowWithStructContext(t, context.Background(), opts)
+
+	change, ok := plan.RawPlan.OutputChanges["policy_chars"]
+	if !ok {
+		t.Fatal("no policy_chars output in the plan")
+	}
+	after, ok := change.After.(map[string]interface{})
+	if !ok {
+		t.Fatalf("policy_chars after = %#v, want a map with known managed-policy entries", change.After)
+	}
+	for _, k := range []string{"apply_1", "apply_2", "apply_3"} {
+		n, ok := after[k].(float64)
+		if !ok || n <= 0 || n >= 6144 {
+			t.Errorf("policy_chars[%q] = %#v, want a known number in (0, 6144)", k, after[k])
+		}
+	}
+	unknown, _ := change.AfterUnknown.(map[string]interface{})
+	for k, v := range unknown {
+		if v == true && k != "apply_trust" {
+			t.Errorf("policy_chars[%q] is unknown at plan; only apply_trust may be", k)
+		}
+	}
+	if unknown["apply_trust"] != true {
+		t.Errorf("policy_chars[apply_trust] known at plan (%#v); with a new user it should not be, so this test is not exercising the unknown case", after["apply_trust"])
+	}
+}

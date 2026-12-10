@@ -63,6 +63,13 @@ resource "aws_iam_role" "apply" {
   name               = module.label_apply.id
   tags               = module.label_apply.tags
   assume_role_policy = data.aws_iam_policy_document.apply_assume_role[0].json
+
+  lifecycle {
+    precondition {
+      condition     = local.policy_chars["apply_trust"] <= var.trust_policy_max_chars
+      error_message = "apply_trust is ${local.policy_chars["apply_trust"]} characters; the AWS limit is ${var.trust_policy_max_chars}."
+    }
+  }
 }
 
 data "aws_iam_role" "apply" {
@@ -74,6 +81,13 @@ resource "aws_iam_policy" "apply_1" {
   name   = "${module.label_apply.id}-1"
   tags   = module.label_apply.tags
   policy = data.aws_iam_policy_document.apply_1.json
+
+  lifecycle {
+    precondition {
+      condition     = local.policy_chars["apply_1"] <= local.managed_policy_max_chars
+      error_message = "apply_1 is ${local.policy_chars["apply_1"]} characters; the AWS limit is ${local.managed_policy_max_chars}."
+    }
+  }
 }
 
 resource "aws_iam_role_policy_attachment" "apply_1" {
@@ -85,6 +99,13 @@ resource "aws_iam_policy" "apply_2" {
   name   = "${module.label_apply.id}-2"
   tags   = module.label_apply.tags
   policy = data.aws_iam_policy_document.apply_2.json
+
+  lifecycle {
+    precondition {
+      condition     = local.policy_chars["apply_2"] <= local.managed_policy_max_chars
+      error_message = "apply_2 is ${local.policy_chars["apply_2"]} characters; the AWS limit is ${local.managed_policy_max_chars}."
+    }
+  }
 }
 
 resource "aws_iam_role_policy_attachment" "apply_2" {
@@ -97,6 +118,13 @@ resource "aws_iam_policy" "apply_3" {
   name   = "${module.label_apply.id}-3"
   tags   = module.label_apply.tags
   policy = data.aws_iam_policy_document.apply_3.json
+
+  lifecycle {
+    precondition {
+      condition     = local.policy_chars["apply_3"] <= local.managed_policy_max_chars
+      error_message = "apply_3 is ${local.policy_chars["apply_3"]} characters; the AWS limit is ${local.managed_policy_max_chars}."
+    }
+  }
 }
 
 resource "aws_iam_role_policy_attachment" "apply_3" {

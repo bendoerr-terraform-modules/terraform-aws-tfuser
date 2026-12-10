@@ -61,3 +61,8 @@ output "apply_role_arn" {
 output "apply_role_name" {
   value = try(aws_iam_role.apply[0].name, data.aws_iam_role.apply[0].name, null)
 }
+
+output "policy_chars" {
+  description = "Measured size, in characters of the minified document, of each policy this module writes. Keys: apply_1, apply_2, apply_3, apply_trust, backend_trust, backend_dynamodb_rw, backend_s3_rw (present only when that policy exists). A trust policy that names a user created in the same run is unknown until apply."
+  value       = local.policy_chars
+}

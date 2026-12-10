@@ -34,3 +34,8 @@ module "tfuser" {
     ssm_params     = var.all_flags
   }
 }
+
+output "policy_chars" {
+  description = "Passthrough of the module's measured policy sizes."
+  value       = module.tfuser.policy_chars
+}
