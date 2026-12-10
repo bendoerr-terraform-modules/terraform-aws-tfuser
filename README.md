@@ -82,16 +82,19 @@ limit fails `terraform plan` with a message naming it, for example
 `apply_1 is 6200 characters; the AWS limit is 6144.`, instead of failing at apply
 with `LimitExceeded`. The measured sizes are in the `policy_chars` output.
 
-- A trust policy that names a user created in the same run is unknown until that
-  user exists, so its check runs during apply. The user is created before the check
-  fails, so a refusal there leaves the user in place without its role.
+- A document built from a value Terraform only learns during apply is checked
+  during apply, just before its resource is created. That includes a trust policy
+  naming a user created in the same run, and a backend policy whose table, bucket
+  or KMS key is created in the same run. Resources created earlier in that apply
+  stay in place, so a refusal there leaves a partly applied stack.
 - If your account's trust policy quota has been raised, set
   `trust_policy_max_chars` to match. It applies to both roles, because the quota is
   per account.
 - Terraform's `jsonencode` writes `<`, `>` and `&` as `\u003c`-style escapes, so a
   document containing them measures longer than IAM counts it, and the check can
-  refuse a document IAM would accept. How IAM counts non-ASCII characters is not
-  documented, so for documents containing them the measure is an estimate.
+  refuse a document IAM would accept. For non-ASCII characters the measure is an
+  estimate in both directions: Terraform counts grapheme clusters, and how IAM
+  counts them is not documented.
 
 ## Version Constraints
 

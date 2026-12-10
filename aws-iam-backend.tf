@@ -68,8 +68,8 @@ resource "aws_iam_policy" "backend_dynamodb_rw" {
 
   lifecycle {
     precondition {
-      condition     = local.policy_chars["backend_dynamodb_rw"] <= local.managed_policy_max_chars
-      error_message = "backend_dynamodb_rw is ${local.policy_chars["backend_dynamodb_rw"]} characters; the AWS limit is ${local.managed_policy_max_chars}."
+      condition     = local.chars_backend_dynamodb_rw <= local.managed_policy_max_chars
+      error_message = "backend_dynamodb_rw is ${local.chars_backend_dynamodb_rw} characters; the AWS limit is ${local.managed_policy_max_chars}."
     }
   }
 }
@@ -140,8 +140,8 @@ resource "aws_iam_policy" "backend_s3_rw" {
 
   lifecycle {
     precondition {
-      condition     = local.policy_chars["backend_s3_rw"] <= local.managed_policy_max_chars
-      error_message = "backend_s3_rw is ${local.policy_chars["backend_s3_rw"]} characters; the AWS limit is ${local.managed_policy_max_chars}."
+      condition     = local.chars_backend_s3_rw <= local.managed_policy_max_chars
+      error_message = "backend_s3_rw is ${local.chars_backend_s3_rw} characters; the AWS limit is ${local.managed_policy_max_chars}."
     }
   }
 }
@@ -189,8 +189,8 @@ resource "aws_iam_role" "backend" {
 
   lifecycle {
     precondition {
-      condition     = local.policy_chars["backend_trust"] <= var.trust_policy_max_chars
-      error_message = "backend_trust is ${local.policy_chars["backend_trust"]} characters; the AWS limit is ${var.trust_policy_max_chars}."
+      condition     = local.chars_backend_trust <= var.trust_policy_max_chars
+      error_message = "backend_trust is ${local.chars_backend_trust} characters; the AWS limit is ${var.trust_policy_max_chars}."
     }
   }
 }

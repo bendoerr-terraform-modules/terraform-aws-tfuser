@@ -66,8 +66,8 @@ resource "aws_iam_role" "apply" {
 
   lifecycle {
     precondition {
-      condition     = local.policy_chars["apply_trust"] <= var.trust_policy_max_chars
-      error_message = "apply_trust is ${local.policy_chars["apply_trust"]} characters; the AWS limit is ${var.trust_policy_max_chars}."
+      condition     = local.chars_apply_trust <= var.trust_policy_max_chars
+      error_message = "apply_trust is ${local.chars_apply_trust} characters; the AWS limit is ${var.trust_policy_max_chars}."
     }
   }
 }
@@ -84,8 +84,8 @@ resource "aws_iam_policy" "apply_1" {
 
   lifecycle {
     precondition {
-      condition     = local.policy_chars["apply_1"] <= local.managed_policy_max_chars
-      error_message = "apply_1 is ${local.policy_chars["apply_1"]} characters; the AWS limit is ${local.managed_policy_max_chars}."
+      condition     = local.chars_apply_1 <= local.managed_policy_max_chars
+      error_message = "apply_1 is ${local.chars_apply_1} characters; the AWS limit is ${local.managed_policy_max_chars}."
     }
   }
 }
@@ -102,8 +102,8 @@ resource "aws_iam_policy" "apply_2" {
 
   lifecycle {
     precondition {
-      condition     = local.policy_chars["apply_2"] <= local.managed_policy_max_chars
-      error_message = "apply_2 is ${local.policy_chars["apply_2"]} characters; the AWS limit is ${local.managed_policy_max_chars}."
+      condition     = local.chars_apply_2 <= local.managed_policy_max_chars
+      error_message = "apply_2 is ${local.chars_apply_2} characters; the AWS limit is ${local.managed_policy_max_chars}."
     }
   }
 }
@@ -121,8 +121,8 @@ resource "aws_iam_policy" "apply_3" {
 
   lifecycle {
     precondition {
-      condition     = local.policy_chars["apply_3"] <= local.managed_policy_max_chars
-      error_message = "apply_3 is ${local.policy_chars["apply_3"]} characters; the AWS limit is ${local.managed_policy_max_chars}."
+      condition     = local.chars_apply_3 <= local.managed_policy_max_chars
+      error_message = "apply_3 is ${local.chars_apply_3} characters; the AWS limit is ${local.managed_policy_max_chars}."
     }
   }
 }

@@ -16,7 +16,13 @@ const awsManagedPolicyMaxChars = 6144
 // planOnly copies the root to a temp dir and returns options for the plan_only fixture.
 func planOnly(t *testing.T, vars map[string]interface{}) *terraform.Options {
 	t.Helper()
-	dir := test_structure.CopyTerraformFolderToTemp(t, "../", "test/fixtures/plan_only")
+	return planFixture(t, "test/fixtures/plan_only", vars)
+}
+
+// planFixture copies the root to a temp dir and returns plan options for the named fixture.
+func planFixture(t *testing.T, fixture string, vars map[string]interface{}) *terraform.Options {
+	t.Helper()
+	dir := test_structure.CopyTerraformFolderToTemp(t, "../", fixture)
 	all := map[string]interface{}{"namespace": strings.ToLower(random.UniqueID())}
 	for k, v := range vars {
 		all[k] = v
@@ -95,5 +101,16 @@ func TestPolicyCharsKnownAtPlan(t *testing.T) {
 	if unknown["apply_trust"] != true {
 		t.Errorf("policy_chars[apply_trust] known at plan (%#v); with a new user it should not be, "+
 			"so this test is not exercising the unknown case", after["apply_trust"])
+	}
+}
+
+// A caller's KMS key whose policy grants the apply role, passed back in as the backend S3 policy's
+// key, must still plan. Every size check reading one shared local made the apply role depend on the
+// backend documents, and so on that key: a cycle the module did not have before (#230 review).
+func TestNoCycleThroughBackendKey(t *testing.T) {
+	t.Parallel()
+	opts := planFixture(t, "test/fixtures/no_cycle", nil)
+	if _, err := terraform.InitAndPlanContextE(t, t.Context(), opts); err != nil {
+		t.Fatalf("plan failed; a key granting the apply role must not cycle through the size checks: %v", err)
 	}
 }

@@ -129,7 +129,7 @@ variable "trust_policy_max_chars" {
   default     = 2048
 
   validation {
-    condition     = var.trust_policy_max_chars > 0
-    error_message = "trust_policy_max_chars must be greater than 0."
+    condition     = var.trust_policy_max_chars > 0 && var.trust_policy_max_chars <= 8192
+    error_message = "trust_policy_max_chars must be between 1 and 8192, the most AWS allows a trust policy quota to be raised to."
   }
 }
