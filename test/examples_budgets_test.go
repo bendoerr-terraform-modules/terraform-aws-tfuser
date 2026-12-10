@@ -2,7 +2,6 @@ package test_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -26,7 +25,7 @@ import (
 // stores; and each size guard passes at its limit and refuses one character under it (#211, #212).
 func TestBudgets(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	root := test_structure.CopyTerraformFolderToTemp(t, "../", "examples/budgets")
 
 	opts := &terraform.Options{
@@ -61,7 +60,8 @@ func TestBudgets(t *testing.T) {
 	client := iam.NewFromConfig(cfg)
 
 	// #210: apply_3 attached although cloudfront is false.
-	attached, err := client.ListAttachedRolePolicies(ctx, &iam.ListAttachedRolePoliciesInput{RoleName: aws.String(role)})
+	attached, err := client.ListAttachedRolePolicies(ctx,
+		&iam.ListAttachedRolePoliciesInput{RoleName: aws.String(role)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,8 @@ func TestBudgets(t *testing.T) {
 		}
 	}
 	if apply3ARN == "" {
-		t.Fatalf("%s-3 is not attached to %s; backup and cloudwatch grant nothing with cloudfront off", role, role)
+		t.Fatalf("%s-3 is not attached to %s; backup and cloudwatch grant nothing with cloudfront off",
+			role, role)
 	}
 
 	// The module's measure against what IAM actually stores, read independently.
@@ -87,7 +88,10 @@ func TestBudgets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ver, err := client.GetPolicyVersion(ctx, &iam.GetPolicyVersionInput{PolicyArn: aws.String(apply3ARN), VersionId: pol.Policy.DefaultVersionId})
+	ver, err := client.GetPolicyVersion(ctx, &iam.GetPolicyVersionInput{
+		PolicyArn: aws.String(apply3ARN),
+		VersionId: pol.Policy.DefaultVersionId,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,12 +102,14 @@ func TestBudgets(t *testing.T) {
 	// Trust guard: passes at the limit, refuses one under it, naming the document and the resource.
 	nt := chars["apply_trust"]
 	opts.Vars["trust_policy_max_chars"] = nt
-	if _, err := terraform.InitAndPlanContextE(t, ctx, opts); err != nil {
+	if _, err = terraform.InitAndPlanContextE(t, ctx, opts); err != nil {
 		t.Fatalf("plan at trust_policy_max_chars=%d (the measured size) failed: %v", nt, err)
 	}
 	opts.Vars["trust_policy_max_chars"] = nt - 1
 	_, err = terraform.InitAndPlanContextE(t, ctx, opts)
-	wantRefusal(t, err, fmt.Sprintf("apply_trust is %d characters; the AWS limit is %d.", nt, nt-1), `in resource "aws_iam_role" "apply"`)
+	wantRefusal(t, err,
+		fmt.Sprintf("apply_trust is %d characters; the AWS limit is %d.", nt, nt-1),
+		`in resource "aws_iam_role" "apply"`)
 	delete(opts.Vars, "trust_policy_max_chars")
 
 	// Managed guard: one literal shared by all three apply policies, so the pair runs at the largest.
@@ -115,13 +121,15 @@ func TestBudgets(t *testing.T) {
 	}
 	sizeFile := filepath.Join(root, "..", "..", "policy-size.tf")
 	setManagedLimit(t, sizeFile, maxN)
-	defer setManagedLimit(t, sizeFile, 6144)
-	if _, err := terraform.InitAndPlanContextE(t, ctx, opts); err != nil {
+	defer setManagedLimit(t, sizeFile, awsManagedPolicyMaxChars)
+	if _, err = terraform.InitAndPlanContextE(t, ctx, opts); err != nil {
 		t.Fatalf("plan at managed limit %d (the largest measured, %s) failed: %v", maxN, maxKey, err)
 	}
 	setManagedLimit(t, sizeFile, maxN-1)
 	_, err = terraform.InitAndPlanContextE(t, ctx, opts)
-	wantRefusal(t, err, fmt.Sprintf("%s is %d characters; the AWS limit is %d.", maxKey, maxN, maxN-1), fmt.Sprintf(`in resource "aws_iam_policy" "%s"`, maxKey))
+	wantRefusal(t, err,
+		fmt.Sprintf("%s is %d characters; the AWS limit is %d.", maxKey, maxN, maxN-1),
+		fmt.Sprintf(`in resource "aws_iam_policy" "%s"`, maxKey))
 }
 
 // minifiedChars counts the characters of a URL-encoded policy document with white space removed,
@@ -133,7 +141,7 @@ func minifiedChars(t *testing.T, encoded string) int {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	if err := json.Compact(&buf, []byte(doc)); err != nil {
+	if err = json.Compact(&buf, []byte(doc)); err != nil {
 		t.Fatal(err)
 	}
 	return utf8.RuneCount(buf.Bytes())
@@ -153,7 +161,7 @@ func setManagedLimit(t *testing.T, path string, n int) {
 		t.Fatalf("%s: %d managed_policy_max_chars assignments, want exactly 1", path, c)
 	}
 	out := managedLimit.ReplaceAll(src, []byte(fmt.Sprintf("managed_policy_max_chars = %d", n)))
-	if err := os.WriteFile(path, out, 0o600); err != nil {
+	if err = os.WriteFile(path, out, 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

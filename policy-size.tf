@@ -4,7 +4,7 @@
 #   customer managed policy  6,144 characters, cannot be increased
 #   role trust policy        2,048 characters by default, adjustable to 8,192 (per account)
 # and "IAM doesn't count white space when calculating the size of a policy", so the measure is the
-# character count of the minified document. Terraform's jsonencode escapes <, > and & as < etc.,
+# character count of the minified document. Terraform's jsonencode escapes <, > and & as \u003c-style escapes,
 # so a document containing them measures long: the guard can refuse early, never pass late.
 #
 # The map's KEYS depend only on known inputs (the same expressions as each resource's count), so an

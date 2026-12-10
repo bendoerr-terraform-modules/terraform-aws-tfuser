@@ -1,7 +1,7 @@
 package test_test
 
 import (
-	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -9,6 +9,9 @@ import (
 	"github.com/gruntwork-io/terratest/modules/terraform"
 	test_structure "github.com/gruntwork-io/terratest/modules/test-structure"
 )
+
+// awsManagedPolicyMaxChars is IAM's customer managed policy quota, and the module's literal.
+const awsManagedPolicyMaxChars = 6144
 
 // planOnly copies the root to a temp dir and returns options for the plan_only fixture.
 func planOnly(t *testing.T, vars map[string]interface{}) *terraform.Options {
@@ -18,7 +21,15 @@ func planOnly(t *testing.T, vars map[string]interface{}) *terraform.Options {
 	for k, v := range vars {
 		all[k] = v
 	}
-	return &terraform.Options{TerraformDir: dir, Upgrade: false, NoColor: true, Vars: all}
+	// InitAndPlanAndShow* refuses without a plan file (terratest v1.0.1 plan.go:62). dir is a per-call
+	// temp copy, so parallel tests never share it.
+	return &terraform.Options{
+		TerraformDir: dir,
+		PlanFilePath: filepath.Join(dir, "tfplan"),
+		Upgrade:      false,
+		NoColor:      true,
+		Vars:         all,
+	}
 }
 
 // apply_3 holds the backup, cloudfront and cloudwatch statements, so it must exist when
@@ -42,7 +53,7 @@ func TestApply3GateFollowsItsFlags(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			opts := planOnly(t, c.vars)
-			plan := terraform.InitAndPlanAndShowWithStructContext(t, context.Background(), opts)
+			plan := terraform.InitAndPlanAndShowWithStructContext(t, t.Context(), opts)
 			for _, addr := range []string{policy, attach} {
 				_, got := plan.ResourcePlannedValuesMap[addr]
 				if got != c.want {
@@ -59,7 +70,7 @@ func TestApply3GateFollowsItsFlags(t *testing.T) {
 func TestPolicyCharsKnownAtPlan(t *testing.T) {
 	t.Parallel()
 	opts := planOnly(t, map[string]interface{}{"all_flags": true})
-	plan := terraform.InitAndPlanAndShowWithStructContext(t, context.Background(), opts)
+	plan := terraform.InitAndPlanAndShowWithStructContext(t, t.Context(), opts)
 
 	change, ok := plan.RawPlan.OutputChanges["policy_chars"]
 	if !ok {
@@ -71,7 +82,7 @@ func TestPolicyCharsKnownAtPlan(t *testing.T) {
 	}
 	for _, k := range []string{"apply_1", "apply_2", "apply_3"} {
 		n, ok := after[k].(float64)
-		if !ok || n <= 0 || n >= 6144 {
+		if !ok || n <= 0 || n >= awsManagedPolicyMaxChars {
 			t.Errorf("policy_chars[%q] = %#v, want a known number in (0, 6144)", k, after[k])
 		}
 	}
@@ -82,6 +93,7 @@ func TestPolicyCharsKnownAtPlan(t *testing.T) {
 		}
 	}
 	if unknown["apply_trust"] != true {
-		t.Errorf("policy_chars[apply_trust] known at plan (%#v); with a new user it should not be, so this test is not exercising the unknown case", after["apply_trust"])
+		t.Errorf("policy_chars[apply_trust] known at plan (%#v); with a new user it should not be, "+
+			"so this test is not exercising the unknown case", after["apply_trust"])
 	}
 }
