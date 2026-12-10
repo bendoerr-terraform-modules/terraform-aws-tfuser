@@ -63,6 +63,13 @@ resource "aws_iam_role" "apply" {
   name               = module.label_apply.id
   tags               = module.label_apply.tags
   assume_role_policy = data.aws_iam_policy_document.apply_assume_role[0].json
+
+  lifecycle {
+    precondition {
+      condition     = local.chars_apply_trust <= var.trust_policy_max_chars
+      error_message = "apply_trust is ${local.chars_apply_trust} characters; trust_policy_max_chars is ${var.trust_policy_max_chars}."
+    }
+  }
 }
 
 data "aws_iam_role" "apply" {
@@ -74,6 +81,13 @@ resource "aws_iam_policy" "apply_1" {
   name   = "${module.label_apply.id}-1"
   tags   = module.label_apply.tags
   policy = data.aws_iam_policy_document.apply_1.json
+
+  lifecycle {
+    precondition {
+      condition     = local.chars_apply_1 <= local.managed_policy_max_chars
+      error_message = "apply_1 is ${local.chars_apply_1} characters; the AWS limit is ${local.managed_policy_max_chars}."
+    }
+  }
 }
 
 resource "aws_iam_role_policy_attachment" "apply_1" {
@@ -85,6 +99,13 @@ resource "aws_iam_policy" "apply_2" {
   name   = "${module.label_apply.id}-2"
   tags   = module.label_apply.tags
   policy = data.aws_iam_policy_document.apply_2.json
+
+  lifecycle {
+    precondition {
+      condition     = local.chars_apply_2 <= local.managed_policy_max_chars
+      error_message = "apply_2 is ${local.chars_apply_2} characters; the AWS limit is ${local.managed_policy_max_chars}."
+    }
+  }
 }
 
 resource "aws_iam_role_policy_attachment" "apply_2" {
@@ -93,14 +114,21 @@ resource "aws_iam_role_policy_attachment" "apply_2" {
 }
 
 resource "aws_iam_policy" "apply_3" {
-  count  = var.apply_role.cloudfront ? 1 : 0
+  count  = local.apply_3_enabled ? 1 : 0
   name   = "${module.label_apply.id}-3"
   tags   = module.label_apply.tags
   policy = data.aws_iam_policy_document.apply_3.json
+
+  lifecycle {
+    precondition {
+      condition     = local.chars_apply_3 <= local.managed_policy_max_chars
+      error_message = "apply_3 is ${local.chars_apply_3} characters; the AWS limit is ${local.managed_policy_max_chars}."
+    }
+  }
 }
 
 resource "aws_iam_role_policy_attachment" "apply_3" {
-  count      = var.apply_role.cloudfront ? 1 : 0
+  count      = local.apply_3_enabled ? 1 : 0
   role       = var.apply_role.create ? aws_iam_role.apply[0].id : data.aws_iam_role.apply[0].id
   policy_arn = aws_iam_policy.apply_3[0].arn
 }

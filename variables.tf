@@ -122,3 +122,15 @@ variable "apply_role" {
     ssm_params     = optional(bool, false)
   })
 }
+
+variable "trust_policy_max_chars" {
+  description = "Size limit, in characters, checked against the apply and backend roles' trust policies. AWS's quota is per account: 2,048 by default, adjustable to 8,192. Raise this only if the account's quota has been raised."
+  type        = number
+  default     = 2048
+  nullable    = false
+
+  validation {
+    condition     = var.trust_policy_max_chars > 0 && var.trust_policy_max_chars <= 8192
+    error_message = "trust_policy_max_chars must be between 1 and 8192, the most AWS allows a trust policy quota to be raised to."
+  }
+}
