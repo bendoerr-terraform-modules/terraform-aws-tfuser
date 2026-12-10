@@ -61,6 +61,36 @@ module "tfuser" {
 There should be no cost associated with this module as it only creates IAM
 resources which have no cost.
 
+## Policy Gating and Size Limits
+
+The apply role's permissions are split across three managed policies, `apply-1`,
+`apply-2` and `apply-3`. Each capability flag in `apply_role` adds statements to one
+of them. `apply-3` holds `backup`, `cloudfront` and `cloudwatch`, and is created
+whenever any of those three is set.
+
+Every policy this module writes is checked against its IAM quota
+([IAM and STS quotas](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html)):
+
+| Policy | Quota | Checked against |
+| --- | --- | --- |
+| Customer managed policy (`apply-1/2/3`, backend DynamoDB and S3) | 6,144 characters, cannot be raised | 6,144 |
+| Role trust policy (apply and backend roles) | 2,048 characters by default, adjustable to 8,192 per account | `trust_policy_max_chars` |
+
+The size is the character count of the minified document, because "IAM doesn't
+count white space when calculating the size of a policy". A document over its
+limit fails `terraform plan` with a message naming it, for example
+`apply_1 is 6200 characters; the AWS limit is 6144.`, instead of failing at apply
+with `LimitExceeded`. The measured sizes are in the `policy_chars` output.
+
+- A trust policy that names a user created in the same run is unknown until that
+  user exists, so its check runs during apply, before the role is created.
+- If your account's trust policy quota has been raised, set
+  `trust_policy_max_chars` to match. It applies to both roles, because the quota is
+  per account.
+- Terraform's `jsonencode` writes `<`, `>` and `&` as `\u003c`-style escapes, so a
+  document containing them measures longer than IAM counts it. The check can refuse
+  a document IAM would accept; it never accepts one IAM would refuse.
+
 ## Version Constraints
 
 This module uses **pessimistic version constraints** (`~>`) for its providers to
@@ -95,7 +125,7 @@ will find a compatible version automatically.
 
 | Name | Version |
 | ---- | ------- |
-| <a name="requirement_terraform"></a> [terraform](#requirement_terraform) | >= 0.13.0 |
+| <a name="requirement_terraform"></a> [terraform](#requirement_terraform) | >= 1.3.0 |
 | <a name="requirement_aws"></a> [aws](#requirement_aws) | ~> 6.9 |
 
 ### Providers
@@ -154,6 +184,7 @@ will find a compatible version automatically.
 | <a name="input_backend_role"></a> [backend_role](#input_backend_role) | n/a | <pre>object({<br/>    create = bool<br/>    arn    = optional(string) # opt, if create is false<br/><br/>    extra_assume_statements = optional(list(object({<br/>      actions = list(string)<br/>      principals = object({<br/>        type        = string<br/>        identifiers = list(string)<br/>      })<br/>      conditions = optional(list(object({<br/>        test     = string<br/>        variable = string<br/>        values   = list(string)<br/>      })))<br/>    })))<br/><br/>    dynamodb_policy = optional(object({<br/>      create     = bool<br/>      policy_arn = optional(string) # req, if create is false or invalid<br/>      table_arn  = optional(string) # req, if create is true or invalid<br/>      kms_key    = optional(string) # opt, if create is true or invalid<br/>    }), { create = false })<br/><br/>    s3_policy = optional(object({<br/>      create     = bool<br/>      policy_arn = optional(string) # req, if create is false or invalid<br/>      bucket_arn = optional(string) # req, if create is true or invalid<br/>      kms_key    = optional(string) # opt, if create is true or invalid<br/>    }), { create = false })<br/>  })</pre> | <pre>{<br/>  "create": false<br/>}</pre> | no |
 | <a name="input_backend_user"></a> [backend_user](#input_backend_user) | n/a | <pre>object({<br/>    create        = bool<br/>    name          = optional(string) # req, if create is false or invalid<br/>    force_destroy = optional(bool)   # opt<br/>    pgp_key       = optional(string) # req if create is true or invalid<br/>  })</pre> | <pre>{<br/>  "create": false<br/>}</pre> | no |
 | <a name="input_context"></a> [context](#input_context) | Shared Context from Ben's terraform-null-context | <pre>object({<br/>    attributes     = list(string)<br/>    dns_namespace  = string<br/>    environment    = string<br/>    instance       = string<br/>    instance_short = string<br/>    namespace      = string<br/>    region         = string<br/>    region_short   = string<br/>    role           = string<br/>    role_short     = string<br/>    project        = string<br/>    tags           = map(string)<br/>  })</pre> | n/a | yes |
+| <a name="input_trust_policy_max_chars"></a> [trust_policy_max_chars](#input_trust_policy_max_chars) | Size limit, in characters, checked against the apply and backend roles' trust policies. AWS's quota is per account: 2,048 by default, adjustable to 8,192. Raise this only if the account's quota has been raised. | `number` | `2048` | no |
 
 ### Outputs
 
@@ -175,6 +206,7 @@ will find a compatible version automatically.
 | <a name="output_backend_user_arn"></a> [backend_user_arn](#output_backend_user_arn) | n/a |
 | <a name="output_backend_user_name"></a> [backend_user_name](#output_backend_user_name) | n/a |
 | <a name="output_backend_user_unique_id"></a> [backend_user_unique_id](#output_backend_user_unique_id) | n/a |
+| <a name="output_policy_chars"></a> [policy_chars](#output_policy_chars) | Measured size, in characters of the minified document, of each policy this module writes. Keys: apply_1, apply_2, apply_3, apply_trust, backend_trust, backend_dynamodb_rw, backend_s3_rw (present only when that policy exists). A trust policy that names a user created in the same run is unknown until apply. |
 
 <!-- END_TF_DOCS -->
 
