@@ -190,7 +190,7 @@ resource "aws_iam_role" "backend" {
   lifecycle {
     precondition {
       condition     = local.chars_backend_trust <= var.trust_policy_max_chars
-      error_message = "backend_trust is ${local.chars_backend_trust} characters; the limit set by trust_policy_max_chars is ${var.trust_policy_max_chars}."
+      error_message = "backend_trust is ${local.chars_backend_trust} characters; trust_policy_max_chars is ${var.trust_policy_max_chars}."
     }
   }
 }

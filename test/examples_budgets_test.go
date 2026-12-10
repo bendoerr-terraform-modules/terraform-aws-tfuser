@@ -61,7 +61,7 @@ func TestBudgets(t *testing.T) {
 	opts.Vars["trust_policy_max_chars"] = nt - 1
 	_, err = terraform.InitAndPlanContextE(t, ctx, opts)
 	wantRefusal(t, err,
-		fmt.Sprintf("apply_trust is %d characters; the limit set by trust_policy_max_chars is %d.", nt, nt-1),
+		fmt.Sprintf("apply_trust is %d characters; trust_policy_max_chars is %d.", nt, nt-1),
 		`in resource "aws_iam_role" "apply"`)
 	delete(opts.Vars, "trust_policy_max_chars")
 
@@ -202,7 +202,9 @@ func wantRefusal(t *testing.T, err error, msg, resource string) {
 	if err == nil {
 		t.Fatalf("plan succeeded; want a refusal %q", msg)
 	}
-	if !strings.Contains(err.Error(), msg) || !strings.Contains(err.Error(), resource) {
+	// Terraform wraps diagnostic text at about 78 columns, so compare with white space collapsed.
+	got := strings.Join(strings.Fields(err.Error()), " ")
+	if !strings.Contains(got, msg) || !strings.Contains(got, resource) {
 		t.Fatalf("plan failed, but not with the guard: want %q and %q in:\n%v", msg, resource, err)
 	}
 }
