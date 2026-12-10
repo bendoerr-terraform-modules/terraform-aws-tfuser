@@ -87,8 +87,8 @@ func TestPolicyCharsKnownAtPlan(t *testing.T) {
 		t.Fatalf("policy_chars after = %#v, want a map with known managed-policy entries", change.After)
 	}
 	for _, k := range []string{"apply_1", "apply_2", "apply_3"} {
-		n, ok := after[k].(float64)
-		if !ok || n <= 0 || n >= awsManagedPolicyMaxChars {
+		n, isNum := after[k].(float64)
+		if !isNum || n <= 0 || n >= awsManagedPolicyMaxChars {
 			t.Errorf("policy_chars[%q] = %#v, want a known number in (0, 6144)", k, after[k])
 		}
 	}
