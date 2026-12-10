@@ -67,7 +67,7 @@ resource "aws_iam_role" "apply" {
   lifecycle {
     precondition {
       condition     = local.chars_apply_trust <= var.trust_policy_max_chars
-      error_message = "apply_trust is ${local.chars_apply_trust} characters; the AWS limit is ${var.trust_policy_max_chars}."
+      error_message = "apply_trust is ${local.chars_apply_trust} characters; the limit set by trust_policy_max_chars is ${var.trust_policy_max_chars}."
     }
   }
 }

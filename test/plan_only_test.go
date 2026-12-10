@@ -88,8 +88,8 @@ func TestPolicyCharsKnownAtPlan(t *testing.T) {
 	}
 	for _, k := range []string{"apply_1", "apply_2", "apply_3"} {
 		n, isNum := after[k].(float64)
-		if !isNum || n <= 0 || n >= awsManagedPolicyMaxChars {
-			t.Errorf("policy_chars[%q] = %#v, want a known number in (0, 6144)", k, after[k])
+		if !isNum || n <= 0 || n > awsManagedPolicyMaxChars {
+			t.Errorf("policy_chars[%q] = %#v, want a known number in (0, 6144]", k, after[k])
 		}
 	}
 	unknown, _ := change.AfterUnknown.(map[string]interface{})

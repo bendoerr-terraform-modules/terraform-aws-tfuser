@@ -51,6 +51,11 @@ func TestBudgets(t *testing.T) {
 			t.Fatalf("policy_chars[%q] = %#v, want a number", k, v)
 		}
 	}
+	for _, k := range []string{"apply_1", "apply_2", "apply_3", "apply_trust"} {
+		if _, present := chars[k]; !present {
+			t.Fatalf("policy_chars has no %q entry: %v", k, chars)
+		}
+	}
 	role := terraform.OutputContext(t, ctx, opts, "apply_role_name")
 
 	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion("us-east-1"))
@@ -108,7 +113,7 @@ func TestBudgets(t *testing.T) {
 	opts.Vars["trust_policy_max_chars"] = nt - 1
 	_, err = terraform.InitAndPlanContextE(t, ctx, opts)
 	wantRefusal(t, err,
-		fmt.Sprintf("apply_trust is %d characters; the AWS limit is %d.", nt, nt-1),
+		fmt.Sprintf("apply_trust is %d characters; the limit set by trust_policy_max_chars is %d.", nt, nt-1),
 		`in resource "aws_iam_role" "apply"`)
 	delete(opts.Vars, "trust_policy_max_chars")
 
