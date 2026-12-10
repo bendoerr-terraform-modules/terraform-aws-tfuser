@@ -2,6 +2,7 @@ package test_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -39,6 +40,49 @@ func TestBudgets(t *testing.T) {
 	defer terraform.DestroyContext(t, ctx, opts)
 	terraform.InitAndApplyContext(t, ctx, opts)
 
+	chars := readPolicyChars(ctx, t, opts)
+	role := terraform.OutputContext(t, ctx, opts, "apply_role_name")
+
+	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion("us-east-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := iam.NewFromConfig(cfg)
+
+	apply3ARN := attachedApply3(ctx, t, client, role)
+	assertStoredSizes(ctx, t, client, role, apply3ARN, chars)
+
+	// Trust guard: passes at the limit, refuses one under it, naming the document and the resource.
+	nt := chars["apply_trust"]
+	opts.Vars["trust_policy_max_chars"] = nt
+	if _, err = terraform.InitAndPlanContextE(t, ctx, opts); err != nil {
+		t.Fatalf("plan at trust_policy_max_chars=%d (the measured size) failed: %v", nt, err)
+	}
+	opts.Vars["trust_policy_max_chars"] = nt - 1
+	_, err = terraform.InitAndPlanContextE(t, ctx, opts)
+	wantRefusal(t, err,
+		fmt.Sprintf("apply_trust is %d characters; the limit set by trust_policy_max_chars is %d.", nt, nt-1),
+		`in resource "aws_iam_role" "apply"`)
+	delete(opts.Vars, "trust_policy_max_chars")
+
+	// Managed guard: one literal shared by all three apply policies, so the pair runs at the largest.
+	maxKey, maxN := largestManaged(chars)
+	sizeFile := filepath.Join(root, "..", "..", "policy-size.tf")
+	setManagedLimit(t, sizeFile, maxN)
+	defer setManagedLimit(t, sizeFile, awsManagedPolicyMaxChars)
+	if _, err = terraform.InitAndPlanContextE(t, ctx, opts); err != nil {
+		t.Fatalf("plan at managed limit %d (the largest measured, %s) failed: %v", maxN, maxKey, err)
+	}
+	setManagedLimit(t, sizeFile, maxN-1)
+	_, err = terraform.InitAndPlanContextE(t, ctx, opts)
+	wantRefusal(t, err,
+		fmt.Sprintf("%s is %d characters; the AWS limit is %d.", maxKey, maxN, maxN-1),
+		fmt.Sprintf(`in resource "aws_iam_policy" "%s"`, maxKey))
+}
+
+// readPolicyChars reads the policy_chars output as ints and fails unless the entries the test uses exist.
+func readPolicyChars(ctx context.Context, t *testing.T, opts *terraform.Options) map[string]int {
+	t.Helper()
 	chars := map[string]int{}
 	for k, v := range terraform.OutputMapOfObjectsContext(t, ctx, opts, "policy_chars") {
 		// terratest's parseMap turns whole-number floats into int.
@@ -56,32 +100,32 @@ func TestBudgets(t *testing.T) {
 			t.Fatalf("policy_chars has no %q entry: %v", k, chars)
 		}
 	}
-	role := terraform.OutputContext(t, ctx, opts, "apply_role_name")
+	return chars
+}
 
-	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion("us-east-1"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := iam.NewFromConfig(cfg)
-
-	// #210: apply_3 attached although cloudfront is false.
+// attachedApply3 returns the ARN of <role>-3 and fails unless it is attached to the role (#210:
+// cloudfront is off in the example, so before the fix nothing created it).
+func attachedApply3(ctx context.Context, t *testing.T, client *iam.Client, role string) string {
+	t.Helper()
 	attached, err := client.ListAttachedRolePolicies(ctx,
 		&iam.ListAttachedRolePoliciesInput{RoleName: aws.String(role)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var apply3ARN string
 	for _, p := range attached.AttachedPolicies {
 		if aws.ToString(p.PolicyName) == role+"-3" {
-			apply3ARN = aws.ToString(p.PolicyArn)
+			return aws.ToString(p.PolicyArn)
 		}
 	}
-	if apply3ARN == "" {
-		t.Fatalf("%s-3 is not attached to %s; backup and cloudwatch grant nothing with cloudfront off",
-			role, role)
-	}
+	t.Fatalf("%s-3 is not attached to %s; backup and cloudwatch grant nothing with cloudfront off", role, role)
+	return ""
+}
 
-	// The module's measure against what IAM actually stores, read independently.
+// assertStoredSizes compares the module's measure with what IAM actually stores, read independently.
+func assertStoredSizes(
+	ctx context.Context, t *testing.T, client *iam.Client, role, apply3ARN string, chars map[string]int,
+) {
+	t.Helper()
 	got, err := client.GetRole(ctx, &iam.GetRoleInput{RoleName: aws.String(role)})
 	if err != nil {
 		t.Fatal(err)
@@ -103,38 +147,18 @@ func TestBudgets(t *testing.T) {
 	if n := minifiedChars(t, aws.ToString(ver.PolicyVersion.Document)); n != chars["apply_3"] {
 		t.Errorf("apply_3: IAM stores %d characters, policy_chars says %d", n, chars["apply_3"])
 	}
+}
 
-	// Trust guard: passes at the limit, refuses one under it, naming the document and the resource.
-	nt := chars["apply_trust"]
-	opts.Vars["trust_policy_max_chars"] = nt
-	if _, err = terraform.InitAndPlanContextE(t, ctx, opts); err != nil {
-		t.Fatalf("plan at trust_policy_max_chars=%d (the measured size) failed: %v", nt, err)
-	}
-	opts.Vars["trust_policy_max_chars"] = nt - 1
-	_, err = terraform.InitAndPlanContextE(t, ctx, opts)
-	wantRefusal(t, err,
-		fmt.Sprintf("apply_trust is %d characters; the limit set by trust_policy_max_chars is %d.", nt, nt-1),
-		`in resource "aws_iam_role" "apply"`)
-	delete(opts.Vars, "trust_policy_max_chars")
-
-	// Managed guard: one literal shared by all three apply policies, so the pair runs at the largest.
+// largestManaged returns the apply policy with the most characters: the managed limit is one literal
+// shared by all three, so a pass/refuse pair at any smaller one would refuse the largest instead.
+func largestManaged(chars map[string]int) (string, int) {
 	maxKey, maxN := "", 0
 	for _, k := range []string{"apply_1", "apply_2", "apply_3"} {
 		if chars[k] > maxN {
 			maxKey, maxN = k, chars[k]
 		}
 	}
-	sizeFile := filepath.Join(root, "..", "..", "policy-size.tf")
-	setManagedLimit(t, sizeFile, maxN)
-	defer setManagedLimit(t, sizeFile, awsManagedPolicyMaxChars)
-	if _, err = terraform.InitAndPlanContextE(t, ctx, opts); err != nil {
-		t.Fatalf("plan at managed limit %d (the largest measured, %s) failed: %v", maxN, maxKey, err)
-	}
-	setManagedLimit(t, sizeFile, maxN-1)
-	_, err = terraform.InitAndPlanContextE(t, ctx, opts)
-	wantRefusal(t, err,
-		fmt.Sprintf("%s is %d characters; the AWS limit is %d.", maxKey, maxN, maxN-1),
-		fmt.Sprintf(`in resource "aws_iam_policy" "%s"`, maxKey))
+	return maxKey, maxN
 }
 
 // minifiedChars counts the characters of a URL-encoded policy document with white space removed,
