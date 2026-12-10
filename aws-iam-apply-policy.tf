@@ -1,3 +1,11 @@
+locals {
+  # The flags whose statements live in apply_3. apply_3's policy and attachment exist when
+  # any of them is set. A statement added to apply_3 MUST add its flag here, or it grants
+  # nothing whenever this list's other flags are all false (#210).
+  apply_3_flags   = ["backup", "cloudfront", "cloudwatch"]
+  apply_3_enabled = anytrue([for f in local.apply_3_flags : var.apply_role[f]])
+}
+
 data "aws_iam_policy_document" "apply_1" {
   # acm
   dynamic "statement" {
