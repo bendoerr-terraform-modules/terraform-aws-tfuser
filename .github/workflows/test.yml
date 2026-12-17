@@ -113,7 +113,7 @@ jobs:
           aws-region: us-east-1
 
       - name: "Acquire sandbox lock"
-        uses: bendoerr-terraform-modules/workflows/.github/actions/sandbox-lock@580353f5cabdb0e21b273ab056d00b35644a7ed6 # v1.3.4-rc
+        uses: bendoerr-terraform-modules/workflows/.github/actions/sandbox-lock@f965f505738cf490f213f570afe5bf78bbe00f1b # v1.3.4-rc
         with:
           mode: acquire
           role: reader
@@ -141,7 +141,7 @@ jobs:
 
       - name: "Release sandbox lock"
         if: always()
-        uses: bendoerr-terraform-modules/workflows/.github/actions/sandbox-lock@580353f5cabdb0e21b273ab056d00b35644a7ed6 # v1.3.4-rc
+        uses: bendoerr-terraform-modules/workflows/.github/actions/sandbox-lock@f965f505738cf490f213f570afe5bf78bbe00f1b # v1.3.4-rc
         with:
           mode: release
           role: reader
